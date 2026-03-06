@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>LED Cat Touch Game MVP (Single File)</title>
+    <style>
+:root {
+  --bg-1: #08151d;
+  --bg-2: #113143;
+  --card: rgba(10, 20, 28, 0.72);
+  --line: rgba(130, 210, 255, 0.25);
+  --text: #eff9ff;
+  --sub: #9ec8dd;
+  --accent: #74f0b8;
+  --warn: #ffca72;
+  --danger: #ff8f8f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Avenir Next", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  color: var(--text);
+  background: radial-gradient(circle at 0% 0%, #1d5168, var(--bg-1) 40%),
+    linear-gradient(160deg, var(--bg-1), var(--bg-2));
+  min-height: 100vh;
+}
+
+.app {
+  width: min(980px, 100%);
+  margin: 0 auto;
+  padding: 12px 12px 30px;
+}
+
+.topbar h1 {
+  margin: 8px 0 0;
+  font-size: 1.3rem;
+  letter-spacing: 0.02em;
+}
+
+.topbar p {
+  margin: 6px 0 12px;
+  color: var(--sub);
+  min-height: 1.2em;
+}
+
+.stage-wrap {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #03080b;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+#camera,
+#overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#camera {
+  object-fit: cover;
+  background: #000;
+}
+
+#overlay {
+  pointer-events: none;
+}
+
+.hud {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.label {
+  color: var(--sub);
+  font-size: 0.75rem;
+}
+
+.value {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.value.small {
+  font-size: 1rem;
+}
+
+.actions {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 8px;
+  color: var(--text);
+  background: linear-gradient(160deg, #1a4f60, #10323f);
+  font-weight: 700;
+}
+
+button.secondary {
+  background: linear-gradient(160deg, #2e3f4a, #19232a);
+}
+
+button.warn {
+  background: linear-gradient(160deg, #624b1f, #493311);
+}
+
+.controls {
+  margin-top: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.controls h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.controls label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.92rem;
+  color: var(--sub);
+}
+
+.controls input[type="range"] {
+  width: 100%;
+}
+
+.result {
+  margin-top: 14px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(116, 240, 184, 0.6);
+  background: rgba(15, 42, 31, 0.7);
+}
+
+.result h2,
+.result p {
+  margin: 0;
+}
+
+.result p {
+  margin-top: 8px;
+  font-size: 1.1rem;
+}
+
+@media (max-width: 760px) {
+  .hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .topbar h1 {
+    font-size: 1.1rem;
+  }
+}
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <h1>LED Cat Touch Game</h1>
+        <p id="statusMessage">Ready</p>
+      </header>
+
+      <section class="stage-wrap">
+        <div class="stage" id="stage">
+          <video id="camera" autoplay muted playsinline></video>
+          <canvas id="overlay"></canvas>
+        </div>
+      </section>
+
+      <section class="hud">
+        <div class="card">
+          <div class="label">Score</div>
+          <div class="value" id="scoreValue">0</div>
+        </div>
+        <div class="card">
+          <div class="label">Time</div>
+          <div class="value" id="timeValue">60.0</div>
+        </div>
+        <div class="card">
+          <div class="label">Level</div>
+          <div class="value" id="levelValue">1</div>
+        </div>
+        <div class="card">
+          <div class="label">FPS / Detect</div>
+          <div class="value small" id="perfValue">0 / 0</div>
+        </div>
+      </section>
+
+      <section class="actions">
+        <button id="startCameraBtn">Start Camera</button>
+        <button id="stopCameraBtn" class="secondary">Stop Camera</button>
+        <button id="gameStartBtn">Game Start</button>
+        <button id="resetBtn" class="secondary">Reset</button>
+        <button id="calibrateBtn" class="warn">Calibrate</button>
+      </section>
+
+      <section class="controls">
+        <h2>Manual Tuning</h2>
+
+        <label>
+          輝度閾値 (<span id="brightnessLabel"></span>)
+          <input id="brightnessThreshold" type="range" min="30" max="100" step="1" />
+        </label>
+
+        <label>
+          彩度閾値 (<span id="saturationLabel"></span>)
+          <input id="saturationThreshold" type="range" min="10" max="100" step="1" />
+        </label>
+
+        <label>
+          最小面積 (<span id="minAreaLabel"></span>)
+          <input id="minArea" type="range" min="2" max="300" step="1" />
+        </label>
+
+        <label>
+          タッチ半径 r (<span id="touchRadiusLabel"></span>)
+          <input id="touchRadius" type="range" min="4" max="80" step="1" />
+        </label>
+
+        <label>
+          連続フレーム N (<span id="hitFramesLabel"></span>)
+          <input id="hitFrames" type="range" min="1" max="20" step="1" />
+        </label>
+      </section>
+
+      <section class="result" id="resultPanel" hidden>
+        <h2>Final Result</h2>
+        <p id="resultText"></p>
+      </section>
+    </main>
+
+    <script>
+(() => {
+  "use strict";
+
+  const PROCESS_W = 320;
+  const PROCESS_H = 240;
+  const GAME_SECONDS = 60;
+  const STORAGE_KEY = "cat-led-touch-mvp-settings-v1";
+
+  const DEFAULT_SETTINGS = {
+    brightnessThreshold: 75,
+    saturationThreshold: 55,
+    minArea: 14,
+    touchRadius: 20,
+    hitFrames: 4,
+    mergeDistance: 16,
+    motionDiffThreshold: 24,
+    cooldownFrames: 32,
+    motionDilateRadius: 1,
+    touchBoostFrames: 4,
+    boostMinRatio: 0.62,
+  };
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  class CameraController {
+    constructor(videoEl) {
+      this.videoEl = videoEl;
+      this.stream = null;
+    }
+
+    async start() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("getUserMedia is not supported on this browser.");
+      }
+
+      this.stop();
+      const constraints = {
+        audio: false,
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      };
+
+      this.stream = await navigator.mediaDevices.getUserMedia(constraints);
+      this.videoEl.srcObject = this.stream;
+
+      await new Promise((resolve) => {
+        if (this.videoEl.readyState >= HTMLMediaElement.HAVE_METADATA) {
+          resolve();
+          return;
+        }
+        this.videoEl.onloadedmetadata = () => resolve();
+      });
+
+      await this.videoEl.play();
+    }
+
+    stop() {
+      if (this.stream) {
+        this.stream.getTracks().forEach((track) => track.stop());
+        this.stream = null;
+      }
+      this.videoEl.pause();
+      this.videoEl.srcObject = null;
+    }
+
+    isReady() {
+      return !!this.videoEl.srcObject && this.videoEl.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
+    }
+  }
+
+  class Detector {
+    constructor(width, height) {
+      this.width = width;
+      this.height = height;
+      this.tracks = [];
+      this.nextTrackId = 1;
+      this.tmpVisited = new Uint8Array(width * height);
+      this.tmpMask = new Uint8Array(width * height);
+    }
+
+    reset() {
+      this.tracks = [];
+      this.nextTrackId = 1;
+      this.tmpVisited.fill(0);
+      this.tmpMask.fill(0);
+    }
+
+    detect(imageData, settings) {
+      const rawPoints = this._extractRawPoints(imageData.data, settings);
+      const merged = this._mergeNearby(rawPoints, settings.mergeDistance);
+      return this._trackAndSmooth(merged);
+    }
+
+    _extractRawPoints(data, settings) {
+      const pixelCount = this.width * this.height;
+      const mask = this.tmpMask;
+      const visited = this.tmpVisited;
+      mask.fill(0);
+      visited.fill(0);
+
+      for (let i = 0, p = 0; i < pixelCount; i += 1, p += 4) {
+        const r = data[p];
+        const g = data[p + 1];
+        const b = data[p + 2];
+
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const v = (max / 255) * 100;
+        const s = max === 0 ? 0 : ((max - min) / max) * 100;
+
+        if (v >= settings.brightnessThreshold && s >= settings.saturationThreshold) {
+          mask[i] = 1;
+        }
+      }
+
+      const points = [];
+      const stack = [];
+      for (let idx = 0; idx < pixelCount; idx += 1) {
+        if (!mask[idx] || visited[idx]) {
+          continue;
+        }
+
+        let area = 0;
+        let sumX = 0;
+        let sumY = 0;
+        stack.push(idx);
+        visited[idx] = 1;
+
+        while (stack.length) {
+          const cur = stack.pop();
+          area += 1;
+          const x = cur % this.width;
+          const y = Math.floor(cur / this.width);
+          sumX += x;
+          sumY += y;
+
+          const left = cur - 1;
+          const right = cur + 1;
+          const up = cur - this.width;
+          const down = cur + this.width;
+
+          if (x > 0 && mask[left] && !visited[left]) {
+            visited[left] = 1;
+            stack.push(left);
+          }
+          if (x < this.width - 1 && mask[right] && !visited[right]) {
+            visited[right] = 1;
+            stack.push(right);
+          }
+          if (y > 0 && mask[up] && !visited[up]) {
+            visited[up] = 1;
+            stack.push(up);
+          }
+          if (y < this.height - 1 && mask[down] && !visited[down]) {
+            visited[down] = 1;
+            stack.push(down);
+          }
+        }
+
+        if (area >= settings.minArea) {
+          points.push({
+            x: sumX / area,
+            y: sumY / area,
+            area,
+          });
+        }
+      }
+
+      return points;
+    }
+
+    _mergeNearby(points, mergeDistance) {
+      if (!points.length) {
+        return [];
+      }
+
+      const merged = [];
+      const used = new Array(points.length).fill(false);
+      const mergeDistSq = mergeDistance * mergeDistance;
+
+      for (let i = 0; i < points.length; i += 1) {
+        if (used[i]) {
+          continue;
+        }
+
+        let groupArea = points[i].area;
+        let sumX = points[i].x * points[i].area;
+        let sumY = points[i].y * points[i].area;
+        used[i] = true;
+
+        let changed = true;
+        while (changed) {
+          changed = false;
+          const cx = sumX / groupArea;
+          const cy = sumY / groupArea;
+
+          for (let j = 0; j < points.length; j += 1) {
+            if (used[j]) {
+              continue;
+            }
+            const dx = points[j].x - cx;
+            const dy = points[j].y - cy;
+            if (dx * dx + dy * dy <= mergeDistSq) {
+              used[j] = true;
+              groupArea += points[j].area;
+              sumX += points[j].x * points[j].area;
+              sumY += points[j].y * points[j].area;
+              changed = true;
+            }
+          }
+        }
+
+        merged.push({
+          x: sumX / groupArea,
+          y: sumY / groupArea,
+          area: groupArea,
+        });
+      }
+
+      return merged;
+    }
+
+    _trackAndSmooth(points) {
+      const maxTrackDistanceSq = 36 * 36;
+      const alpha = 0.35;
+      const usedTracks = new Set();
+
+      for (const point of points) {
+        let bestTrack = null;
+        let bestDistance = Number.POSITIVE_INFINITY;
+        for (const track of this.tracks) {
+          if (usedTracks.has(track.id)) {
+            continue;
+          }
+          const dx = point.x - track.x;
+          const dy = point.y - track.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < bestDistance && d2 <= maxTrackDistanceSq) {
+            bestDistance = d2;
+            bestTrack = track;
+          }
+        }
+
+        if (bestTrack) {
+          bestTrack.x = bestTrack.x * (1 - alpha) + point.x * alpha;
+          bestTrack.y = bestTrack.y * (1 - alpha) + point.y * alpha;
+          bestTrack.area = bestTrack.area * 0.6 + point.area * 0.4;
+          bestTrack.missed = 0;
+          usedTracks.add(bestTrack.id);
+        } else {
+          const newTrack = {
+            id: this.nextTrackId,
+            x: point.x,
+            y: point.y,
+            area: point.area,
+            missed: 0,
+          };
+          this.nextTrackId += 1;
+          this.tracks.push(newTrack);
+          usedTracks.add(newTrack.id);
+        }
+      }
+
+      for (const track of this.tracks) {
+        if (!usedTracks.has(track.id)) {
+          track.missed += 1;
+        }
+      }
+
+      this.tracks = this.tracks.filter((track) => track.missed <= 12);
+      return this.tracks.map((track) => ({
+        id: track.id,
+        x: track.x,
+        y: track.y,
+        area: track.area,
+      }));
+    }
+  }
+
+  class Judge {
+    constructor(width, height) {
+      this.width = width;
+      this.height = height;
+      this.background = null;
+      this.grayFrame = new Float32Array(width * height);
+      this.foregroundMask = new Uint8Array(width * height);
+      this.dilatedMask = new Uint8Array(width * height);
+      this.hitStreak = new Map();
+      this.cooldown = new Map();
+      this.touchBoost = new Map();
+    }
+
+    resetAll() {
+      this.background = null;
+      this.foregroundMask.fill(0);
+      this.dilatedMask.fill(0);
+      this.hitStreak.clear();
+      this.cooldown.clear();
+      this.touchBoost.clear();
+    }
+
+    resetBackground() {
+      this.background = null;
+    }
+
+    updateForeground(imageData, settings) {
+      const data = imageData.data;
+      const total = this.width * this.height;
+      let movingPixels = 0;
+
+      for (let i = 0, p = 0; i < total; i += 1, p += 4) {
+        const gray = data[p] * 0.299 + data[p + 1] * 0.587 + data[p + 2] * 0.114;
+        this.grayFrame[i] = gray;
+      }
+
+      if (!this.background) {
+        this.background = new Float32Array(this.grayFrame);
+        this.foregroundMask.fill(0);
+        this.dilatedMask.fill(0);
+        return 0;
+      }
+
+      const diffThreshold = settings.motionDiffThreshold;
+      for (let i = 0; i < total; i += 1) {
+        const gray = this.grayFrame[i];
+        const bg = this.background[i];
+        const diff = Math.abs(gray - bg);
+        const isForeground = diff > diffThreshold;
+        this.foregroundMask[i] = isForeground ? 1 : 0;
+        if (isForeground) {
+          movingPixels += 1;
+        }
+
+        const alpha = isForeground ? 0.006 : 0.06;
+        this.background[i] = bg + (gray - bg) * alpha;
+      }
+
+      this._applyDilatedForeground(settings.motionDilateRadius);
+      return movingPixels;
+    }
+
+    evaluateTouches(points, settings) {
+      const candidateIds = [];
+      const hitIds = [];
+      const radius = clamp(settings.touchRadius, 2, Math.min(this.width, this.height));
+      const radiusSq = radius * radius;
+      const minFgPixels = Math.max(8, Math.floor(Math.PI * radiusSq * 0.08));
+      const boostedMin = Math.max(4, Math.floor(minFgPixels * clamp(settings.boostMinRatio, 0.2, 1)));
+      const activeIds = new Set(points.map((p) => p.id));
+
+      for (const id of this.touchBoost.keys()) {
+        if (!activeIds.has(id)) {
+          this.touchBoost.delete(id);
+          this.hitStreak.delete(id);
+          this.cooldown.delete(id);
+        }
+      }
+
+      for (const point of points) {
+        const currentCooldown = Math.max(0, (this.cooldown.get(point.id) || 0) - 1);
+        this.cooldown.set(point.id, currentCooldown);
+        const currentBoost = Math.max(0, (this.touchBoost.get(point.id) || 0) - 1);
+        this.touchBoost.set(point.id, currentBoost);
+
+        const count = this._countForegroundInCircle(point.x, point.y, radius, radiusSq);
+        const baseCandidate = count >= minFgPixels;
+        const boostedCandidate = currentBoost > 0 && count >= boostedMin;
+        const isCandidate = baseCandidate || boostedCandidate;
+
+        if (isCandidate) {
+          candidateIds.push(point.id);
+        }
+        if (baseCandidate) {
+          this.touchBoost.set(point.id, settings.touchBoostFrames);
+        }
+
+        const nextStreak = isCandidate ? (this.hitStreak.get(point.id) || 0) + 1 : 0;
+        this.hitStreak.set(point.id, nextStreak);
+
+        if (nextStreak >= settings.hitFrames && currentCooldown === 0) {
+          hitIds.push(point.id);
+          this.hitStreak.set(point.id, 0);
+          this.cooldown.set(point.id, settings.cooldownFrames);
+        }
+      }
+
+      return { candidateIds, hitIds };
+    }
+
+    _applyDilatedForeground(radius) {
+      const r = clamp(Math.floor(radius), 0, 4);
+      if (r <= 0) {
+        this.dilatedMask.set(this.foregroundMask);
+        return;
+      }
+
+      const src = this.foregroundMask;
+      const dst = this.dilatedMask;
+      dst.fill(0);
+
+      for (let y = 0; y < this.height; y += 1) {
+        for (let x = 0; x < this.width; x += 1) {
+          const idx = y * this.width + x;
+          if (!src[idx]) {
+            continue;
+          }
+          const minY = Math.max(0, y - r);
+          const maxY = Math.min(this.height - 1, y + r);
+          const minX = Math.max(0, x - r);
+          const maxX = Math.min(this.width - 1, x + r);
+          for (let yy = minY; yy <= maxY; yy += 1) {
+            for (let xx = minX; xx <= maxX; xx += 1) {
+              dst[yy * this.width + xx] = 1;
+            }
+          }
+        }
+      }
+    }
+
+    _countForegroundInCircle(cx, cy, radius, radiusSq) {
+      let count = 0;
+      const minX = Math.max(0, Math.floor(cx - radius));
+      const maxX = Math.min(this.width - 1, Math.ceil(cx + radius));
+      const minY = Math.max(0, Math.floor(cy - radius));
+      const maxY = Math.min(this.height - 1, Math.ceil(cy + radius));
+
+      for (let y = minY; y <= maxY; y += 1) {
+        for (let x = minX; x <= maxX; x += 1) {
+          const dx = x - cx;
+          const dy = y - cy;
+          if (dx * dx + dy * dy > radiusSq) {
+            continue;
+          }
+          if (this.dilatedMask[y * this.width + x]) {
+            count += 1;
+          }
+        }
+      }
+
+      return count;
+    }
+  }
+
+  class Game {
+    constructor() {
+      this.reset();
+    }
+
+    reset() {
+      this.running = false;
+      this.finished = false;
+      this.elapsed = 0;
+      this.score = 0;
+      this.level = 1;
+      this.targetNorm = { x: 0.5, y: 0.5 };
+      this.pattern = "zigzag";
+      this.lastResult = "";
+    }
+
+    start() {
+      this.reset();
+      this.running = true;
+    }
+
+    update(deltaSec) {
+      if (!this.running) {
+        return;
+      }
+
+      this.elapsed += deltaSec;
+      this.level = clamp(1 + Math.floor(this.elapsed / 6), 1, 10);
+
+      if (this.elapsed >= GAME_SECONDS) {
+        this.running = false;
+        this.finished = true;
+        this.elapsed = GAME_SECONDS;
+        this.lastResult = `Score ${this.score} (Level ${this.level})`;
+        return;
+      }
+
+      if (this.elapsed < 20) {
+        this.pattern = "zigzag";
+      } else if (this.elapsed < 40) {
+        this.pattern = "spiral";
+      } else {
+        this.pattern = "bumpy";
+      }
+
+      const speed = 0.8 + this.level * 0.12;
+      const t = this.elapsed * speed;
+      this.targetNorm = this._patternPoint(this.pattern, t);
+    }
+
+    timeLeft() {
+      return Math.max(0, GAME_SECONDS - this.elapsed);
+    }
+
+    getTargetPx(width, height) {
+      return {
+        x: this.targetNorm.x * width,
+        y: this.targetNorm.y * height,
+      };
+    }
+
+    registerHits(hitIds, points) {
+      if (!this.running || hitIds.length === 0) {
+        return 0;
+      }
+
+      let gained = 0;
+      for (const id of hitIds) {
+        const point = points.find((p) => p.id === id);
+        if (!point) {
+          continue;
+        }
+        this.score += 10 * this.level;
+        gained += 1;
+      }
+      return gained;
+    }
+
+    _patternPoint(pattern, t) {
+      let x = 0.5;
+      let y = 0.5;
+
+      if (pattern === "zigzag") {
+        x = (t * 0.16) % 1;
+        y = 0.2 + 0.6 * Math.abs(Math.sin(t * 2.3));
+      } else if (pattern === "spiral") {
+        const ang = t * 1.8;
+        const radius = 0.12 + 0.3 * (((t * 0.12) % 1 + 1) % 1);
+        x = 0.5 + radius * Math.cos(ang);
+        y = 0.5 + radius * Math.sin(ang * 1.05);
+      } else {
+        x = 0.5 + 0.36 * Math.sin(t * 1.1) + 0.08 * Math.sin(t * 4.6);
+        y = 0.5 + 0.26 * Math.cos(t * 1.3 + 0.7) + 0.12 * Math.sin(t * 3.4);
+      }
+
+      return {
+        x: clamp(x, 0.05, 0.95),
+        y: clamp(y, 0.05, 0.95),
+      };
+    }
+  }
+
+  class UIController {
+    constructor() {
+      this.els = {
+        stage: document.getElementById("stage"),
+        video: document.getElementById("camera"),
+        overlay: document.getElementById("overlay"),
+        status: document.getElementById("statusMessage"),
+        score: document.getElementById("scoreValue"),
+        time: document.getElementById("timeValue"),
+        level: document.getElementById("levelValue"),
+        perf: document.getElementById("perfValue"),
+        resultPanel: document.getElementById("resultPanel"),
+        resultText: document.getElementById("resultText"),
+        buttons: {
+          startCamera: document.getElementById("startCameraBtn"),
+          stopCamera: document.getElementById("stopCameraBtn"),
+          gameStart: document.getElementById("gameStartBtn"),
+          reset: document.getElementById("resetBtn"),
+          calibrate: document.getElementById("calibrateBtn"),
+        },
+        sliders: {
+          brightnessThreshold: document.getElementById("brightnessThreshold"),
+          saturationThreshold: document.getElementById("saturationThreshold"),
+          minArea: document.getElementById("minArea"),
+          touchRadius: document.getElementById("touchRadius"),
+          hitFrames: document.getElementById("hitFrames"),
+        },
+        labels: {
+          brightnessThreshold: document.getElementById("brightnessLabel"),
+          saturationThreshold: document.getElementById("saturationLabel"),
+          minArea: document.getElementById("minAreaLabel"),
+          touchRadius: document.getElementById("touchRadiusLabel"),
+          hitFrames: document.getElementById("hitFramesLabel"),
+        },
+      };
+    }
+
+    loadSettings() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (!stored) {
+          return { ...DEFAULT_SETTINGS };
+        }
+        const parsed = JSON.parse(stored);
+        return { ...DEFAULT_SETTINGS, ...parsed };
+      } catch (error) {
+        return { ...DEFAULT_SETTINGS };
+      }
+    }
+
+    saveSettings(settings) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+      } catch (error) {
+        this.setStatus(`settings save failed: ${error.message}`);
+      }
+    }
+
+    bindSliders(settings, onChange) {
+      for (const [key, el] of Object.entries(this.els.sliders)) {
+        el.value = String(settings[key]);
+        this.els.labels[key].textContent = String(settings[key]);
+        el.addEventListener("input", () => {
+          const value = Number(el.value);
+          settings[key] = value;
+          this.els.labels[key].textContent = String(value);
+          onChange();
+        });
+      }
+    }
+
+    setStatus(text) {
+      this.els.status.textContent = text;
+    }
+
+    updateHUD(game, fps, detectionCount) {
+      this.els.score.textContent = String(game.score);
+      this.els.time.textContent = game.timeLeft().toFixed(1);
+      this.els.level.textContent = String(game.level);
+      this.els.perf.textContent = `${fps.toFixed(1)} / ${detectionCount}`;
+
+      if (game.finished) {
+        this.els.resultPanel.hidden = false;
+        this.els.resultText.textContent = game.lastResult || `Score ${game.score}`;
+      } else {
+        this.els.resultPanel.hidden = true;
+      }
+    }
+
+    getOverlayContext() {
+      return this.els.overlay.getContext("2d");
+    }
+
+    resizeOverlay() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = this.els.stage.getBoundingClientRect();
+      this.els.overlay.width = Math.max(1, Math.floor(rect.width * dpr));
+      this.els.overlay.height = Math.max(1, Math.floor(rect.height * dpr));
+    }
+  }
+
+  class App {
+    constructor() {
+      this.ui = new UIController();
+      this.camera = new CameraController(this.ui.els.video);
+      this.detector = new Detector(PROCESS_W, PROCESS_H);
+      this.judge = new Judge(PROCESS_W, PROCESS_H);
+      this.game = new Game();
+      this.settings = this.ui.loadSettings();
+
+      this.procCanvas = document.createElement("canvas");
+      this.procCanvas.width = PROCESS_W;
+      this.procCanvas.height = PROCESS_H;
+      this.procCtx = this.procCanvas.getContext("2d", { willReadFrequently: true });
+
+      this.overlayCtx = this.ui.getOverlayContext();
+      this.latestDetections = [];
+      this.latestCandidates = new Set();
+      this.latestHits = new Set();
+
+      this.lastFrameTime = 0;
+      this.fps = 0;
+      this.frameCounter = 0;
+      this.fpsWindowStart = performance.now();
+      this.loopRunning = true;
+
+      this._bindEvents();
+      this.ui.bindSliders(this.settings, () => this.ui.saveSettings(this.settings));
+      this.ui.resizeOverlay();
+      this.ui.setStatus("Ready. Start Camera first.");
+      requestAnimationFrame((ts) => this._tick(ts));
+    }
+
+    _bindEvents() {
+      window.addEventListener("resize", () => this.ui.resizeOverlay());
+
+      this.ui.els.buttons.startCamera.addEventListener("click", async () => {
+        try {
+          await this.camera.start();
+          this.ui.setStatus("Camera started (rear preferred). Calibrate recommended.");
+        } catch (error) {
+          this.ui.setStatus(`Camera start failed: ${error.message}`);
+        }
+      });
+
+      this.ui.els.buttons.stopCamera.addEventListener("click", () => {
+        this.camera.stop();
+        this.game.reset();
+        this.detector.reset();
+        this.judge.resetAll();
+        this.latestDetections = [];
+        this.ui.setStatus("Camera stopped.");
+      });
+
+      this.ui.els.buttons.gameStart.addEventListener("click", () => {
+        if (!this.camera.isReady()) {
+          this.ui.setStatus("Start camera before game start.");
+          return;
+        }
+        this.game.start();
+        this.judge.resetAll();
+        this.detector.reset();
+        this.ui.setStatus("Game started: 60 seconds.");
+      });
+
+      this.ui.els.buttons.reset.addEventListener("click", () => {
+        this.game.reset();
+        this.judge.resetAll();
+        this.detector.reset();
+        this.latestDetections = [];
+        this.latestCandidates.clear();
+        this.latestHits.clear();
+        this.ui.setStatus("Reset done.");
+      });
+
+      this.ui.els.buttons.calibrate.addEventListener("click", () => {
+        this.judge.resetBackground();
+        this.detector.reset();
+        this.ui.setStatus("Calibrated: background model reset.");
+      });
+    }
+
+    _tick(timestamp) {
+      if (!this.loopRunning) {
+        return;
+      }
+
+      const dt = this.lastFrameTime ? Math.min((timestamp - this.lastFrameTime) / 1000, 0.1) : 0;
+      this.lastFrameTime = timestamp;
+
+      try {
+        if (this.camera.isReady()) {
+          this.procCtx.drawImage(this.ui.els.video, 0, 0, PROCESS_W, PROCESS_H);
+          const imageData = this.procCtx.getImageData(0, 0, PROCESS_W, PROCESS_H);
+
+          const movingPixels = this.judge.updateForeground(imageData, this.settings);
+          this.latestDetections = this.detector.detect(imageData, this.settings);
+          const touchEval = this.judge.evaluateTouches(this.latestDetections, this.settings);
+
+          this.latestCandidates = new Set(touchEval.candidateIds);
+          this.latestHits = new Set(touchEval.hitIds);
+
+          this.game.update(dt);
+          const gained = this.game.registerHits(touchEval.hitIds, this.latestDetections);
+
+          const stateText = this.game.running
+            ? `Running ${this.game.pattern} | move:${movingPixels} | hit:+${gained}`
+            : this.game.finished
+              ? "Finished"
+              : "Camera active";
+          this.ui.setStatus(stateText);
+
+          this._drawOverlay();
+        } else {
+          this._clearOverlay();
+        }
+      } catch (error) {
+        this.ui.setStatus(`Frame error: ${error.message}`);
+      }
+
+      this._updateFps(timestamp);
+      this.ui.updateHUD(this.game, this.fps, this.latestDetections.length);
+      requestAnimationFrame((ts) => this._tick(ts));
+    }
+
+    _updateFps(ts) {
+      this.frameCounter += 1;
+      const elapsed = ts - this.fpsWindowStart;
+      if (elapsed >= 1000) {
+        this.fps = (this.frameCounter * 1000) / elapsed;
+        this.frameCounter = 0;
+        this.fpsWindowStart = ts;
+      }
+    }
+
+    _clearOverlay() {
+      if (!this.overlayCtx) {
+        return;
+      }
+      this.overlayCtx.clearRect(0, 0, this.ui.els.overlay.width, this.ui.els.overlay.height);
+    }
+
+    _drawOverlay() {
+      if (!this.overlayCtx) {
+        return;
+      }
+
+      const ctx = this.overlayCtx;
+      const width = this.ui.els.overlay.width;
+      const height = this.ui.els.overlay.height;
+      const sx = width / PROCESS_W;
+      const sy = height / PROCESS_H;
+
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.font = `${Math.max(12, Math.floor(width * 0.02))}px Avenir Next, sans-serif`;
+      ctx.textBaseline = "top";
+
+      for (const point of this.latestDetections) {
+        const x = point.x * sx;
+        const y = point.y * sy;
+        const isHit = this.latestHits.has(point.id);
+        const isCandidate = this.latestCandidates.has(point.id);
+
+        ctx.strokeStyle = isHit
+          ? "rgba(255, 143, 143, 1)"
+          : isCandidate
+            ? "rgba(116, 240, 184, 1)"
+            : "rgba(88, 210, 255, 0.95)";
+
+        ctx.beginPath();
+        ctx.arc(x, y, 12, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+        ctx.fillRect(x + 8, y - 12, 28, 16);
+        ctx.fillStyle = "#ecf8ff";
+        ctx.fillText(String(point.id), x + 12, y - 10);
+      }
+
+      ctx.fillStyle = "rgba(255,255,255,0.88)";
+      ctx.fillText(`pattern: ${this.game.pattern}`, 10, 8);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      new App();
+    });
+  } else {
+    new App();
+  }
+})();
+    </script>
+  </body>
+</html>
